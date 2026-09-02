@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSession } from "@/lib/session";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import bcrypt from "bcryptjs";
 
 export async function POST(req: Request) {
   try {
@@ -21,7 +22,13 @@ export async function POST(req: Request) {
     // For Demo: Insert into global memory to get a real ID
     const [user] = await db
       .insert(users)
-      .values({ name, email, phone, role: "customer" })
+      .values({ 
+        name, 
+        email, 
+        phone, 
+        role: "customer",
+        passwordHash: await bcrypt.hash(password, 10) 
+      })
       .returning();
 
     await createSession({
