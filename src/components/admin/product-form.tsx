@@ -22,7 +22,6 @@ const PRESET_IMAGES = [
 ];
 
 const ALL_SIZES = ["S", "M", "L", "XL", "XXL"];
-const CATEGORIES = ["co-ord-sets", "uppers", "lowers"];
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
@@ -35,7 +34,13 @@ function Label({ children }: { children: React.ReactNode }) {
 const input =
   "w-full rounded-lg border border-ink/15 bg-white px-4 py-3 text-sm transition placeholder:text-mist";
 
-export function ProductForm({ initial }: { initial?: AdminProductRow }) {
+export function ProductForm({
+  initial,
+  categories,
+}: {
+  initial?: AdminProductRow;
+  categories: { slug: string; name: string }[];
+}) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: initial?.name ?? "",
@@ -50,6 +55,7 @@ export function ProductForm({ initial }: { initial?: AdminProductRow }) {
     featured: initial?.featured ?? false,
     inStock: initial?.inStock ?? true,
   });
+  const [images, setImages] = useState<string[]>(initial?.images ?? []);
   const [sizes, setSizes] = useState<string[]>(initial?.sizes ?? ["S", "M", "L", "XL"]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +83,7 @@ export function ProductForm({ initial }: { initial?: AdminProductRow }) {
           .split("\n")
           .map((d) => d.trim())
           .filter(Boolean),
+        images: images.filter(Boolean),
         sizes: ALL_SIZES.filter((s) => sizes.includes(s)),
         featured: form.featured,
         inStock: form.inStock,
@@ -151,9 +158,9 @@ export function ProductForm({ initial }: { initial?: AdminProductRow }) {
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
             >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c.replace("-", " ")}
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -267,6 +274,55 @@ export function ProductForm({ initial }: { initial?: AdminProductRow }) {
               >
                 <Image src={src} alt="" fill sizes="60px" className="object-cover" />
               </button>
+            ))}
+          </div>
+        </div>
+
+        <hr className="my-6 border-ink/10" />
+        
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <Label>Additional Images</Label>
+            <button
+              type="button"
+              onClick={() => setImages([...images, ""])}
+              className="text-[10px] font-bold uppercase tracking-wider text-ink hover:underline"
+            >
+              + Add Image
+            </button>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {images.map((img, i) => (
+              <div key={i} className="relative rounded-lg border border-ink/10 p-3 bg-parchment/30">
+                <button
+                  type="button"
+                  onClick={() => setImages(images.filter((_, idx) => idx !== i))}
+                  className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm hover:text-red-500"
+                >
+                  &times;
+                </button>
+                <div className="relative mb-3 aspect-[3/4] w-full overflow-hidden rounded-md bg-parchment">
+                  {img && (
+                    <Image
+                      src={img}
+                      alt="Preview"
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 15vw"
+                      className="object-cover"
+                    />
+                  )}
+                </div>
+                <input
+                  className={cn(input, "py-2 text-xs")}
+                  value={img}
+                  onChange={(e) => {
+                    const next = [...images];
+                    next[i] = e.target.value;
+                    setImages(next);
+                  }}
+                  placeholder="/images/products/..."
+                />
+              </div>
             ))}
           </div>
         </div>

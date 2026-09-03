@@ -32,6 +32,7 @@ export async function POST(req: Request) {
         price: Math.round(price),
         compareAtPrice: b.compareAtPrice ? Math.round(Number(b.compareAtPrice)) : null,
         image: String(b.image ?? "/images/products/white-tee.jpg"),
+        images: Array.isArray(b.images) ? b.images.map(String) : [],
         sizes: Array.isArray(b.sizes) && b.sizes.length ? b.sizes.map(String) : ["S", "M", "L", "XL"],
         badge: b.badge ? String(b.badge) : null,
         featured: Boolean(b.featured),

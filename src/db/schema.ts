@@ -33,6 +33,16 @@ export const users = pgTable("users", {
     .defaultNow(),
 });
 
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  image: text("image").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const products = pgTable("products", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
@@ -43,6 +53,7 @@ export const products = pgTable("products", {
   price: integer("price").notNull(),
   compareAtPrice: integer("compare_at_price"),
   image: text("image").notNull(),
+  images: jsonb("images").$type<string[]>().notNull().default([]),
   sizes: jsonb("sizes").$type<string[]>().notNull().default(["S", "M", "L", "XL"]),
   colors: jsonb("colors").$type<string[]>().notNull().default([]),
   badge: text("badge"),

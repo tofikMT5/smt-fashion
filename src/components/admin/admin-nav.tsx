@@ -19,6 +19,7 @@ const items = [
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/customers", label: "Customers", icon: Users },
+  { href: "/admin/categories", label: "Categories", icon: Package },
 ];
 
 export function AdminNav() {

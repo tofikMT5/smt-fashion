@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { products } from "@/db/schema";
+import { products, categories } from "@/db/schema";
 import { ProductForm } from "@/components/admin/product-form";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ export default async function EditProductPage({
     .select()
     .from(products)
     .where(eq(products.id, Number(id)));
+    
+  const allCategories = await db.select().from(categories).orderBy(categories.name);
 
   // For Demo: Manually find since DB mock doesn't filter
   const p = allProducts.find((prod: any) => prod.id === Number(id));
@@ -34,6 +36,7 @@ export default async function EditProductPage({
         </p>
       </div>
       <ProductForm
+        categories={allCategories.map(c => ({ slug: c.slug, name: c.name }))}
         initial={{
           id: p.id,
           slug: p.slug,

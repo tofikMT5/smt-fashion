@@ -30,6 +30,7 @@ export async function PATCH(
       price: Math.round(Number(b.price)),
       compareAtPrice: b.compareAtPrice ? Math.round(Number(b.compareAtPrice)) : null,
       image: String(b.image ?? ""),
+      images: Array.isArray(b.images) ? b.images.map(String) : [],
       sizes: Array.isArray(b.sizes) && b.sizes.length ? b.sizes.map(String) : ["S", "M", "L", "XL"],
       badge: b.badge ? String(b.badge) : null,
       featured: Boolean(b.featured),

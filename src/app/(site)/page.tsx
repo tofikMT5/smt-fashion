@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { db } from "@/db";
-import { products } from "@/db/schema";
+import { products, categories } from "@/db/schema";
 import { desc } from "drizzle-orm";
 import { Hero } from "@/components/site/hero";
 import { Marquee } from "@/components/site/marquee";
 import { ProductCard, type CardProduct } from "@/components/site/product-card";
 import { CollectionsSection } from "@/components/site/collections-section";
 import { CraftSection } from "@/components/site/craft-section";
+import { CategoryCircles } from "@/components/site/category-circles";
 import { Reveal } from "@/components/site/reveal";
 import { ArrowUpRight, MousePointerClick, MessageSquareText, PackageCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ const featuredSpans = [
 ];
 
 export default async function HomePage() {
+  const allCategories = await db.select().from(categories).orderBy(categories.id);
   const all = await db.select().from(products).orderBy(products.id);
 
   const heroCards = all
@@ -50,6 +52,7 @@ export default async function HomePage() {
     <>
       <Hero cards={heroCards} />
       <Marquee />
+      <CategoryCircles categories={allCategories} />
 
       {/* ---------- 01 · Featured — broken editorial grid ---------- */}
       <section className="mx-auto max-w-[1600px] px-4 py-24 sm:px-8 md:py-36">

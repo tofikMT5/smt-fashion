@@ -15,6 +15,7 @@ export type AdminProductRow = {
   price: number;
   compareAtPrice: number | null;
   image: string;
+  images: string[];
   badge: string | null;
   featured: boolean;
   inStock: boolean;

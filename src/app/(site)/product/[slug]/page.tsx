@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { products } from "@/db/schema";
 import { ProductPurchasePanel } from "@/components/site/product-purchase-panel";
 import { ProductCard } from "@/components/site/product-card";
+import { ProductGallery } from "@/components/site/product-gallery";
 import { Reveal } from "@/components/site/reveal";
 import { ChevronRight } from "lucide-react";
 
@@ -50,21 +51,12 @@ export default async function ProductPage({
         <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
           <div className="relative">
             <div className="sticky top-28 space-y-4">
-              <div className="relative aspect-[3/4] overflow-hidden bg-parchment">
-                <Image
-                  src={product.image}
-                  alt={product.name}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                />
-                {product.badge && (
-                  <span className="absolute left-4 top-4 bg-ink px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-ivory">
-                    {product.badge}
-                  </span>
-                )}
-              </div>
+              <ProductGallery
+                image={product.image}
+                images={product.images || []}
+                badge={product.badge}
+                name={product.name}
+              />
               {/* fabric close-up — editorial second frame */}
               <div className="relative hidden aspect-[16/10] overflow-hidden bg-parchment lg:block">
                 <Image
