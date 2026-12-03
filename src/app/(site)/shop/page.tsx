@@ -146,6 +146,7 @@ export default async function ShopPage({
               category: p.category,
               badge: p.badge,
               sizes: p.sizes,
+              outOfStockSizes: p.outOfStockSizes,
               inStock: p.inStock,
             };
             return (

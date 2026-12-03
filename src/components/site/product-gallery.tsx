@@ -13,7 +13,9 @@ interface ProductGalleryProps {
 }
 
 export function ProductGallery({ image, images, badge, name }: ProductGalleryProps) {
-  const allImages = [image, ...(images || [])].filter(Boolean);
+  const allImages = Array.from(
+    new Set([image, ...(images || [])].map((s) => s.trim()).filter(Boolean)),
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 

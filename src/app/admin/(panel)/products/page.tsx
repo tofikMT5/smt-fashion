@@ -24,6 +24,7 @@ export default async function AdminProductsPage() {
     inStock: p.inStock,
     unitsSold: p.unitsSold,
     sizes: p.sizes,
+    outOfStockSizes: p.outOfStockSizes,
     description: p.description,
     details: p.details,
   }));

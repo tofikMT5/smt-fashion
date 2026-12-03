@@ -13,15 +13,12 @@ export default async function EditProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const allProducts = await db
+  const [p] = await db
     .select()
     .from(products)
     .where(eq(products.id, Number(id)));
-    
-  const allCategories = await db.select().from(categories).orderBy(categories.name);
 
-  // For Demo: Manually find since DB mock doesn't filter
-  const p = allProducts.find((prod: any) => prod.id === Number(id));
+  const allCategories = await db.select().from(categories).orderBy(categories.name);
 
   if (!p) notFound();
 
@@ -51,6 +48,7 @@ export default async function EditProductPage({
           inStock: p.inStock,
           unitsSold: p.unitsSold,
           sizes: p.sizes,
+          outOfStockSizes: p.outOfStockSizes,
           description: p.description,
           details: p.details,
         }}

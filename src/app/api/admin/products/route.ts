@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { products } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { slugify } from "@/lib/utils";
+import { normalizeSizeInventory, slugify } from "@/lib/utils";
 
 export async function POST(req: Request) {
   const admin = await requireAdmin();
@@ -21,6 +22,9 @@ export async function POST(req: Request) {
     const existing = await db.select().from(products);
     if (existing.some((p) => p.slug === slug)) slug = `${slug}-${Date.now().toString(36)}`;
 
+    const { sizes, outOfStockSizes } = normalizeSizeInventory(b.sizes, b.outOfStockSizes);
+    const inStock = b.inStock === undefined ? true : Boolean(b.inStock);
+
     const [product] = await db
       .insert(products)
       .values({
@@ -31,14 +35,20 @@ export async function POST(req: Request) {
         category: String(b.category ?? "uppers"),
         price: Math.round(price),
         compareAtPrice: b.compareAtPrice ? Math.round(Number(b.compareAtPrice)) : null,
-        image: String(b.image ?? "/images/products/white-tee.jpg"),
+        image: String(b.image ?? "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80"),
         images: Array.isArray(b.images) ? b.images.map(String) : [],
-        sizes: Array.isArray(b.sizes) && b.sizes.length ? b.sizes.map(String) : ["S", "M", "L", "XL"],
+        sizes,
+        outOfStockSizes,
         badge: b.badge ? String(b.badge) : null,
         featured: Boolean(b.featured),
-        inStock: b.inStock === undefined ? true : Boolean(b.inStock),
+        inStock,
       })
       .returning();
+
+    revalidatePath("/");
+    revalidatePath("/shop");
+    revalidatePath(`/product/${product.slug}`);
+    revalidatePath("/admin/products");
 
     return NextResponse.json({ ok: true, product });
   } catch (e) {

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Plus, Check } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, formatINR, getProductStockState } from "@/lib/utils";
 
 export type CardProduct = {
   id: number;
@@ -18,6 +18,7 @@ export type CardProduct = {
   category: string;
   badge: string | null;
   sizes: string[];
+  outOfStockSizes?: string[];
   inStock: boolean;
 };
 
@@ -77,6 +78,8 @@ export function ProductCard({
     ? Math.round((1 - product.price / product.compareAtPrice) * 100)
     : 0;
 
+  const stock = getProductStockState(product);
+
   return (
     <motion.div
       ref={ref}
@@ -113,25 +116,35 @@ export function ProductCard({
 
         {/* quick add or sold out */}
         <div className="absolute inset-x-3 bottom-3 z-20">
-          {!product.inStock ? (
-            <div className="flex w-full items-center justify-center bg-parchment/95 py-3 text-[10px] font-bold uppercase tracking-[0.25em] text-smoke backdrop-blur">
-              Sold Out
+          {stock.isClosed ? (
+            <div className="flex w-full items-center justify-center border border-ink/10 bg-parchment/95 py-3 text-[10px] font-bold uppercase tracking-[0.25em] text-red-700 backdrop-blur">
+              Out of Stock
             </div>
           ) : sizesOpen ? (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center justify-center gap-1.5 bg-ivory/95 p-2 backdrop-blur"
+              className="flex flex-wrap items-center justify-center gap-1.5 bg-ivory/95 p-2 backdrop-blur"
             >
-              {product.sizes.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => quickAdd(s)}
-                  className="min-w-9 border border-ink/15 px-2 py-2 text-[11px] font-semibold transition hover:border-ink hover:bg-ink hover:text-ivory"
-                >
-                  {added ? <Check className="mx-auto h-3.5 w-3.5" /> : s}
-                </button>
-              ))}
+              {product.sizes.map((s) => {
+                const isSoldOut = stock.outSet.has(s);
+                return (
+                  <button
+                    key={s}
+                    disabled={isSoldOut}
+                    onClick={() => !isSoldOut && quickAdd(s)}
+                    title={isSoldOut ? `${s} — Sold out` : `Quick add ${s}`}
+                    className={cn(
+                      "min-w-9 border px-2 py-2 text-[11px] font-semibold transition",
+                      isSoldOut
+                        ? "cursor-not-allowed border-dashed border-ink/15 bg-parchment/70 text-mist line-through"
+                        : "border-ink/15 hover:border-ink hover:bg-ink hover:text-ivory",
+                    )}
+                  >
+                    {added && !isSoldOut ? <Check className="mx-auto h-3.5 w-3.5" /> : s}
+                  </button>
+                );
+              })}
             </motion.div>
           ) : (
             <button

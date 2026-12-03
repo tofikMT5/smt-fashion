@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { products } from "@/db/schema";
 import { requireAdmin } from "@/lib/session";
-import { slugify } from "@/lib/utils";
+import { normalizeSizeInventory, slugify } from "@/lib/utils";
 
 async function getId(params: Promise<{ id: string }>) {
   const { id } = await params;
@@ -20,6 +21,7 @@ export async function PATCH(
   const id = await getId(params);
   try {
     const b = await req.json();
+    const { sizes, outOfStockSizes } = normalizeSizeInventory(b.sizes, b.outOfStockSizes);
 
     const updates = {
       name: String(b.name ?? "").trim(),
@@ -31,23 +33,27 @@ export async function PATCH(
       compareAtPrice: b.compareAtPrice ? Math.round(Number(b.compareAtPrice)) : null,
       image: String(b.image ?? ""),
       images: Array.isArray(b.images) ? b.images.map(String) : [],
-      sizes: Array.isArray(b.sizes) && b.sizes.length ? b.sizes.map(String) : ["S", "M", "L", "XL"],
+      sizes,
+      outOfStockSizes,
       badge: b.badge ? String(b.badge) : null,
       featured: Boolean(b.featured),
       inStock: Boolean(b.inStock),
     };
-
-    const globalForDb = globalThis as any;
-    if (globalForDb._PRODUCT_DATA) {
-      const target = globalForDb._PRODUCT_DATA.find((p: any) => p.id === id);
-      if (target) Object.assign(target, updates);
-    }
 
     const [product] = await db
       .update(products)
       .set(updates)
       .where(eq(products.id, id))
       .returning();
+
+    if (!product) {
+      return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    }
+
+    revalidatePath("/");
+    revalidatePath("/shop");
+    revalidatePath(`/product/${product.slug}`);
+    revalidatePath("/admin/products");
 
     return NextResponse.json({ ok: true, product });
   } catch {
@@ -64,16 +70,10 @@ export async function DELETE(
 
   const id = await getId(params);
   try {
-    // For Demo: Mutate global product data to ensure deletion persists
-    const globalForDb = globalThis as any;
-    if (globalForDb._PRODUCT_DATA) {
-      const idx = globalForDb._PRODUCT_DATA.findIndex((p: any) => p.id === id);
-      if (idx !== -1) {
-        globalForDb._PRODUCT_DATA.splice(idx, 1);
-      }
-    }
-
     await db.delete(products).where(eq(products.id, id));
+    revalidatePath("/");
+    revalidatePath("/shop");
+    revalidatePath("/admin/products");
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json(

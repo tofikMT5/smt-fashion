@@ -24,6 +24,7 @@ const toCard = (p: typeof products.$inferSelect): CardProduct => ({
   category: p.category,
   badge: p.badge,
   sizes: p.sizes,
+  outOfStockSizes: p.outOfStockSizes,
   inStock: p.inStock,
 });
 

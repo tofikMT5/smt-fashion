@@ -57,19 +57,6 @@ export default async function ProductPage({
                 badge={product.badge}
                 name={product.name}
               />
-              {/* fabric close-up — editorial second frame */}
-              <div className="relative hidden aspect-[16/10] overflow-hidden bg-parchment lg:block">
-                <Image
-                  src={product.image}
-                  alt={`${product.name} fabric detail`}
-                  fill
-                  sizes="50vw"
-                  className="object-cover scale-[2.6] object-[center_35%]"
-                />
-                <span className="absolute bottom-3 left-3 bg-ivory/90 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.25em] backdrop-blur">
-                  Fabric close-up
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -85,6 +72,7 @@ export default async function ProductPage({
               compareAtPrice: product.compareAtPrice,
               image: product.image,
               sizes: product.sizes,
+              outOfStockSizes: product.outOfStockSizes,
               details: product.details,
               category: product.category,
               inStock: product.inStock,
@@ -121,6 +109,7 @@ export default async function ProductPage({
                     category: p.category,
                     badge: p.badge,
                     sizes: p.sizes,
+                    outOfStockSizes: p.outOfStockSizes,
                     inStock: p.inStock,
                   }}
                 />

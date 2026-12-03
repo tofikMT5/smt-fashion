@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { createSession } from "@/lib/session";
+import { eq } from "drizzle-orm";
+import { createSession, verifyPassword } from "@/lib/session";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 
@@ -7,34 +8,36 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const email = String(body.email ?? "").trim().toLowerCase();
-    
-    // For Demo: Admin login bypass
-    const isAdmin = email.includes("admin");
-    
-    let targetUid = isAdmin ? 99 : 1;
-    let targetName = isAdmin ? "Admin User" : "Demo Customer";
-    let targetPhone = undefined;
+    const password = String(body.password ?? "");
 
-    if (!isAdmin) {
-      // Find the user from mock DB to preserve their signup data
-      const allUsers = await db.select().from(users);
-      const found = allUsers.find((u: any) => u.email === email);
-      if (found) {
-        targetUid = found.id;
-        targetName = found.name;
-        targetPhone = found.phone;
-      }
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: "Email and password are required." },
+        { status: 400 },
+      );
     }
-    
+
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 },
+      );
+    }
+
     await createSession({
-      uid: targetUid,
-      role: isAdmin ? "admin" : "customer",
-      name: targetName,
-      email: email || "customer@demo.com",
-      phone: targetPhone,
+      uid: user.id,
+      role: user.role,
+      name: user.name,
+      email: user.email,
+      phone: user.phone || undefined,
     });
 
-    return NextResponse.json({ ok: true, role: isAdmin ? "admin" : "customer" });
+    return NextResponse.json({ ok: true, role: user.role });
   } catch {
     return NextResponse.json(
       { error: "Something went wrong. Please try again." },

@@ -55,6 +55,7 @@ export const products = pgTable("products", {
   image: text("image").notNull(),
   images: jsonb("images").$type<string[]>().notNull().default([]),
   sizes: jsonb("sizes").$type<string[]>().notNull().default(["S", "M", "L", "XL"]),
+  outOfStockSizes: jsonb("out_of_stock_sizes").$type<string[]>().notNull().default([]),
   colors: jsonb("colors").$type<string[]>().notNull().default([]),
   badge: text("badge"),
   featured: boolean("featured").notNull().default(false),

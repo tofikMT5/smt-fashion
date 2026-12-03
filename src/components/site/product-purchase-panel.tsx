@@ -14,7 +14,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useCart } from "@/components/cart-provider";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, formatINR, getProductStockState } from "@/lib/utils";
 import { waLink } from "@/lib/whatsapp";
 
 type PanelProduct = {
@@ -25,6 +25,7 @@ type PanelProduct = {
   compareAtPrice: number | null;
   image: string;
   sizes: string[];
+  outOfStockSizes?: string[];
   details: string[];
   category: string;
   inStock: boolean;
@@ -69,9 +70,11 @@ export function ProductPurchasePanel({ product }: { product: PanelProduct }) {
   const { addItem } = useCart();
 
   const reviews = 40 + ((product.id * 37) % 220);
+  const stock = getProductStockState(product);
 
   const needSize = () => {
-    if (!size) {
+    if (stock.isClosed) return true;
+    if (!size || stock.outSet.has(size)) {
       setError(true);
       return true;
     }
@@ -152,38 +155,60 @@ export function ProductPurchasePanel({ product }: { product: PanelProduct }) {
       </div>
       <p className="mt-1 text-xs text-smoke">Inclusive of all taxes · Free delivery</p>
 
-      {product.inStock ? (
+      {!stock.isClosed ? (
         <>
           {/* sizes */}
           <div className="mt-8">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold uppercase tracking-[0.2em]">
                 Select size{" "}
-                {error && <span className="ml-2 text-red-600 normal-case tracking-normal">— please pick one</span>}
+                {error && <span className="ml-2 text-red-600 normal-case tracking-normal">— please pick an available size</span>}
               </p>
               <span className="text-[11px] uppercase tracking-widest text-smoke">
                 True to size
               </span>
             </div>
-            <div className={cn("mt-3 flex flex-wrap gap-2", error && "animate-pulse")}> 
-              {product.sizes.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => {
-                    setSize(s);
-                    setError(false);
-                  }}
-                  className={cn(
-                    "min-w-12 border px-4 py-3 text-sm font-semibold transition",
-                    size === s
-                      ? "border-ink bg-ink text-ivory"
-                      : "border-ink/15 hover:border-ink",
-                  )}
-                >
-                  {s}
-                </button>
-              ))}
+            <div className={cn("mt-3 flex flex-wrap gap-2", error && "animate-pulse")}>
+              {product.sizes.map((s) => {
+                const isSoldOut = stock.outSet.has(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={isSoldOut}
+                    onClick={() => {
+                      if (isSoldOut) return;
+                      setSize(s);
+                      setError(false);
+                    }}
+                    title={isSoldOut ? `${s} — Sold out` : `Select size ${s}`}
+                    className={cn(
+                      "relative min-w-14 border px-4 py-3 text-sm font-semibold transition",
+                      isSoldOut
+                        ? "cursor-not-allowed border-dashed border-ink/20 bg-parchment/60 text-mist"
+                        : size === s
+                          ? "border-ink bg-ink text-ivory"
+                          : "border-ink/15 hover:border-ink",
+                    )}
+                  >
+                    <span className={cn(isSoldOut && "line-through")}>{s}</span>
+                    {isSoldOut && (
+                      <span className="mt-0.5 block text-[8px] font-bold uppercase tracking-wider text-red-600/80">
+                        Sold out
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
+            {stock.outOfStockSizes.length > 0 && (
+              <p className="mt-2.5 text-xs text-smoke">
+                Currently sold out in{" "}
+                <span className="font-semibold text-ink">
+                  {stock.outOfStockSizes.join(", ")}
+                </span>
+              </p>
+            )}
           </div>
 
           {/* qty + actions */}
@@ -228,9 +253,16 @@ export function ProductPurchasePanel({ product }: { product: PanelProduct }) {
           </button>
         </>
       ) : (
-        <div className="mt-10 mb-6 bg-parchment py-8 text-center">
-          <p className="font-display text-2xl font-semibold italic text-smoke">Sold out</p>
-          <p className="mt-2 text-xs uppercase tracking-widest text-mist">Will be restocked soon</p>
+        <div className="mt-8 mb-6 border border-red-200 bg-parchment px-6 py-8 text-center">
+          <span className="inline-block rounded-full bg-red-100 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-red-700">
+            Out of stock
+          </span>
+          <p className="mt-3 font-display text-2xl font-semibold italic text-ink">
+            Currently unavailable
+          </p>
+          <p className="mt-1.5 text-xs uppercase tracking-widest text-smoke">
+            Orders are closed — will be restocked soon
+          </p>
         </div>
       )}
 

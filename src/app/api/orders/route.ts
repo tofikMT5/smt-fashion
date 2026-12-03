@@ -3,7 +3,7 @@ import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { orders, products, type OrderItem } from "@/db/schema";
 import { getSession } from "@/lib/session";
-import { generateOrderNumber } from "@/lib/utils";
+import { generateOrderNumber, getProductStockState } from "@/lib/utils";
 
 type IncomingItem = { productId: number; size: string; qty: number };
 
@@ -43,13 +43,31 @@ export async function POST(req: Request) {
     for (const i of incoming) {
       const p = dbProducts.find((d) => d.id === Number(i.productId));
       if (!p) continue;
+
+      const stock = getProductStockState(p);
+      if (stock.isClosed) {
+        return NextResponse.json(
+          { error: `"${p.name}" is currently out of stock.` },
+          { status: 400 },
+        );
+      }
+
+      const requestedSize = String(i.size ?? "").trim();
+      if (!p.sizes.includes(requestedSize) || stock.outSet.has(requestedSize)) {
+        return NextResponse.json(
+          {
+            error: `"${p.name}" (Size ${requestedSize || "selected"}) is currently sold out. Please remove it from your bag or choose another size.`,
+          },
+          { status: 400 },
+        );
+      }
+
       const qty = Math.max(1, Math.min(9, Number(i.qty) || 1));
-      const size = p.sizes.includes(i.size) ? i.size : p.sizes[0] ?? "M";
       items.push({
         productId: p.id,
         name: p.name,
         image: p.image,
-        size,
+        size: requestedSize,
         qty,
         price: p.price,
       });

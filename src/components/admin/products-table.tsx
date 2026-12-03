@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Pencil, Trash2, Loader2, Star, Package } from "lucide-react";
-import { cn, formatINR } from "@/lib/utils";
+import { cn, formatINR, getProductStockState } from "@/lib/utils";
 
 export type AdminProductRow = {
   id: number;
@@ -21,6 +21,7 @@ export type AdminProductRow = {
   inStock: boolean;
   unitsSold: number;
   sizes: string[];
+  outOfStockSizes: string[];
   description: string;
   details: string[];
 };
@@ -30,6 +31,12 @@ function Row({ p }: { p: AdminProductRow }) {
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState({ featured: p.featured, inStock: p.inStock });
   const [deleted, setDeleted] = useState(false);
+
+  const stock = getProductStockState({
+    inStock: state.inStock,
+    sizes: p.sizes,
+    outOfStockSizes: p.outOfStockSizes,
+  });
 
   const patch = async (updates: Partial<typeof state>) => {
     const next = { ...state, ...updates };
@@ -55,7 +62,7 @@ function Row({ p }: { p: AdminProductRow }) {
   if (deleted) return null;
 
   return (
-    <div className="flex items-center gap-4 border-b border-ink/5 px-4 py-3.5 last:border-0 md:px-6">
+    <div className="flex flex-wrap items-center gap-3 border-b border-ink/5 px-4 py-3.5 last:border-0 sm:flex-nowrap sm:gap-4 md:px-6">
       <Link
         href={`/admin/products/${p.id}`}
         className="relative h-14 w-11 shrink-0 overflow-hidden rounded bg-parchment"
@@ -71,9 +78,14 @@ function Row({ p }: { p: AdminProductRow }) {
               {p.badge}
             </span>
           )}
+          {stock.outOfStockSizes.length > 0 && (
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-800">
+              Sold out: {stock.outOfStockSizes.join(", ")}
+            </span>
+          )}
         </div>
         <p className="mt-0.5 text-xs capitalize text-smoke">
-          {p.category.replace("-", " ")} · {p.unitsSold} sold
+          {p.category.replace("-", " ")} · {p.unitsSold} sold · {stock.availableSizes.length}/{p.sizes.length} sizes live
         </p>
       </div>
 
@@ -86,23 +98,32 @@ function Row({ p }: { p: AdminProductRow }) {
         )}
       </div>
 
-      <div className="hidden items-center gap-2 md:flex">
+      <div className="flex items-center gap-2">
         <button
           onClick={() => patch({ inStock: !state.inStock })}
+          title={
+            state.inStock
+              ? "Click to mark Out of Stock and close orders"
+              : "Click to mark In Stock and reopen orders"
+          }
           className={cn(
             "rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition",
-            state.inStock
-              ? "border-emerald-200 bg-emerald-100 text-emerald-800"
-              : "border-red-200 bg-red-100 text-red-700",
+            !stock.isClosed
+              ? "border-emerald-200 bg-emerald-100 text-emerald-800 hover:bg-emerald-200/70"
+              : "border-red-200 bg-red-100 text-red-700 hover:bg-red-200/70",
           )}
         >
-          {state.inStock ? "In stock" : "Out of stock"}
+          {!state.inStock
+            ? "Out of stock"
+            : stock.allSizesSoldOut
+              ? "All sizes out"
+              : "In stock"}
         </button>
         <button
           onClick={() => patch({ featured: !state.featured })}
           aria-label="Toggle featured"
           className={cn(
-            "rounded-full border p-2 transition",
+            "hidden rounded-full border p-2 transition md:inline-flex",
             state.featured
               ? "border-amber-300 bg-amber-100 text-amber-600"
               : "border-ink/10 text-mist hover:text-amber-500",
