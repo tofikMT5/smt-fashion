@@ -52,6 +52,7 @@ export default async function ProductPage({
           <div className="relative">
             <div className="sticky top-28 space-y-4">
               <ProductGallery
+                key={product.id}
                 image={product.image}
                 images={product.images || []}
                 badge={product.badge}

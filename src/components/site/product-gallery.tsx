@@ -71,7 +71,7 @@ export function ProductGallery({ image, images, badge, name }: ProductGalleryPro
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {allImages.map((src, i) => (
-          <div key={i} className="relative w-full flex-none snap-center">
+          <div key={src} className="relative h-full w-full flex-none snap-center">
             <Image
               src={src}
               alt={`${name} - Image ${i + 1}`}
