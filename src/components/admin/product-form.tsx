@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Loader2, Save, ArrowLeft, Eye, EyeOff, Ban, CheckCircle2, ShieldAlert } from "lucide-react";
+import { useRef, useState } from "react";
+import { Loader2, Save, ArrowLeft, Eye, EyeOff, Ban, CheckCircle2, ShieldAlert, Upload, ImagePlus } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { AdminProductRow } from "./products-table";
@@ -29,6 +29,45 @@ function Label({ children }: { children: React.ReactNode }) {
 
 const input =
   "w-full rounded-lg border border-ink/15 bg-white px-4 py-3 text-sm transition placeholder:text-mist";
+
+async function optimizeImageForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif" || file.size <= 350 * 1024) {
+    return file;
+  }
+
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxSide = 1200;
+    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/webp", 0.85),
+    );
+    if (!blob || blob.size >= file.size) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+    return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
 
 export function ProductForm({
   initial,
@@ -57,7 +96,65 @@ export function ProductForm({
     initial?.outOfStockSizes ?? [],
   );
   const [saving, setSaving] = useState(false);
+  const [uploadingMain, setUploadingMain] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mainFileRef = useRef<HTMLInputElement>(null);
+  const multiFileRef = useRef<HTMLInputElement>(null);
+
+  const uploadBatch = async (rawFiles: FileList | File[], target: "main" | "additional") => {
+    const fileList = Array.from(rawFiles).filter((f) => f.type.startsWith("image/"));
+    if (fileList.length === 0) return;
+
+    setError(null);
+    if (target === "main") {
+      setUploadingMain(true);
+    } else {
+      setUploadProgress({ done: 0, total: fileList.length });
+    }
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (let i = 0; i < fileList.length; i++) {
+        const ready = await optimizeImageForUpload(fileList[i]);
+        const fd = new FormData();
+        fd.append("files", ready);
+
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Image upload failed.");
+          break;
+        }
+        if (Array.isArray(data.urls)) {
+          uploadedUrls.push(...data.urls);
+        }
+        if (target === "additional") {
+          setUploadProgress({ done: i + 1, total: fileList.length });
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        if (target === "main") {
+          setForm((prev) => ({ ...prev, image: uploadedUrls[0] }));
+        } else {
+          setImages((prev) => [
+            ...prev.filter(Boolean),
+            ...uploadedUrls.filter((u) => !prev.includes(u)),
+          ]);
+        }
+      }
+    } catch {
+      setError("Network error while uploading images.");
+    } finally {
+      setUploadingMain(false);
+      setUploadProgress(null);
+    }
+  };
 
   const orderedSizes = Array.from(new Set([...ALL_SIZES, ...sizes]));
 
@@ -423,7 +520,35 @@ export function ProductForm({
       {/* image picker */}
       <div className="space-y-5 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm md:p-7">
         <div>
-          <Label>Product image</Label>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <Label>Product image (Main)</Label>
+            <input
+              ref={mainFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) uploadBatch(e.target.files, "main");
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingMain}
+              onClick={() => mainFileRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ivory transition hover:bg-coal disabled:opacity-60"
+            >
+              {uploadingMain ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading…
+                </>
+              ) : (
+                <>
+                  <Upload className="h-3.5 w-3.5" /> Upload Photo
+                </>
+              )}
+            </button>
+          </div>
           <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-parchment">
             <Image
               src={form.image || PRESET_IMAGES[0]}
@@ -437,7 +562,7 @@ export function ProductForm({
             className={cn(input, "mt-3")}
             value={form.image}
             onChange={(e) => setForm({ ...form, image: e.target.value })}
-            placeholder="/images/products/…"
+            placeholder="/api/images/… or image URL"
           />
         </div>
         <div>
@@ -462,16 +587,88 @@ export function ProductForm({
         <hr className="my-6 border-ink/10" />
         
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <Label>Additional Images</Label>
-            <button
-              type="button"
-              onClick={() => setImages([...images, ""])}
-              className="text-[10px] font-bold uppercase tracking-wider text-ink hover:underline"
-            >
-              + Add Image
-            </button>
+            <div className="flex items-center gap-2">
+              <input
+                ref={multiFileRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) uploadBatch(e.target.files, "additional");
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={Boolean(uploadProgress)}
+                onClick={() => multiFileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ivory transition hover:bg-coal disabled:opacity-60"
+              >
+                {uploadProgress ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Uploading {uploadProgress.done}/{uploadProgress.total}
+                  </>
+                ) : (
+                  <>
+                    <ImagePlus className="h-3.5 w-3.5" /> Upload Photos
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setImages([...images, ""])}
+                className="rounded-lg border border-ink/15 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink transition hover:border-ink"
+              >
+                + Add URL
+              </button>
+            </div>
           </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              if (e.dataTransfer.files?.length) {
+                uploadBatch(e.dataTransfer.files, "additional");
+              }
+            }}
+            onClick={() => !uploadProgress && multiFileRef.current?.click()}
+            className={cn(
+              "mb-4 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition",
+              dragActive
+                ? "border-ink bg-parchment/80"
+                : "border-ink/15 bg-parchment/30 hover:border-ink/40",
+            )}
+          >
+            {uploadProgress ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin text-ink" />
+                <p className="text-xs font-bold uppercase tracking-wider text-ink">
+                  Uploading {uploadProgress.done} of {uploadProgress.total} photos…
+                </p>
+              </>
+            ) : (
+              <>
+                <ImagePlus className="h-5 w-5 text-smoke" strokeWidth={1.5} />
+                <p className="text-xs font-semibold text-ink">
+                  Click to select multiple photos at once, or drag &amp; drop here
+                </p>
+                <p className="text-[11px] text-smoke">
+                  Auto-compressed &amp; saved uniquely — no URL needed
+                </p>
+              </>
+            )}
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             {images.map((img, i) => (
               <div key={i} className="relative rounded-lg border border-ink/10 p-3 bg-parchment/30">
@@ -479,9 +676,20 @@ export function ProductForm({
                   type="button"
                   onClick={() => setImages(images.filter((_, idx) => idx !== i))}
                   className="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm hover:text-red-500"
+                  title="Remove image"
                 >
                   &times;
                 </button>
+                {img && (
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, image: img }))}
+                    className="absolute left-2 top-2 z-10 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink shadow-sm hover:bg-ink hover:text-ivory"
+                    title="Use as main product image"
+                  >
+                    Set Main
+                  </button>
+                )}
                 <div className="relative mb-3 aspect-[3/4] w-full overflow-hidden rounded-md bg-parchment">
                   {img && (
                     <Image
@@ -501,7 +709,7 @@ export function ProductForm({
                     next[i] = e.target.value;
                     setImages(next);
                   }}
-                  placeholder="/images/products/..."
+                  placeholder="/api/images/… or image URL"
                 />
               </div>
             ))}
@@ -511,7 +719,7 @@ export function ProductForm({
         <div className="flex flex-col gap-3 pt-2">
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || uploadingMain || Boolean(uploadProgress)}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-4 text-xs font-bold uppercase tracking-[0.25em] text-ivory transition hover:bg-coal disabled:opacity-60"
           >
             {saving ? (
